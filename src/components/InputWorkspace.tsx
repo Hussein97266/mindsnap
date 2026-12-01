@@ -11,6 +11,7 @@ import {
   Globe2,
   Info,
   Loader2,
+  LogIn,
   Sparkles,
   Trash2,
   Type,
@@ -49,6 +50,8 @@ interface InputWorkspaceProps {
   loadingSourceType: SourceType;
   errorState: { message: string; code?: string } | null;
   youtubeFallback: YouTubeFallbackInfo | null;
+  isSignedIn: boolean;
+  onOpenAuth: () => void;
   onClearError: () => void;
   onClearYoutubeFallback: () => void;
   onSubmit: (submission: GenerateSubmission) => Promise<void>;
@@ -68,6 +71,8 @@ export function InputWorkspace({
   loadingSourceType,
   errorState,
   youtubeFallback,
+  isSignedIn,
+  onOpenAuth,
   onClearError,
   onClearYoutubeFallback,
   onSubmit,
@@ -194,6 +199,8 @@ export function InputWorkspace({
   const showSwitchToTextCta =
     errorState?.code === "SCANNED_PDF" ||
     errorState?.code === "PASSWORD_PROTECTED_PDF";
+  const showSignInLimitCta =
+    errorState?.code === "DAILY_LIMIT_REACHED" && !isSignedIn;
 
   const selectedFileExt = uploadedFile
     ? getSupportedFileExtension(uploadedFile.name)
@@ -597,6 +604,16 @@ export function InputWorkspace({
                   >
                     <ArrowRightLeft className="h-3.5 w-3.5" />
                     <span>{copy.switchToTextTab}</span>
+                  </button>
+                )}
+                {showSignInLimitCta && (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>{copy.signInToUnlockLimit}</span>
                   </button>
                 )}
               </div>

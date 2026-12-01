@@ -14,6 +14,11 @@ import {
   resolveOutputLanguageOption,
 } from "@/lib/groq-pack";
 import {
+  attachGuestUsageCookies,
+  checkDailyUsage,
+  recordDailyUsage,
+} from "@/lib/supabase/usage";
+import {
   normalizeWhitespace,
   resolveTargetLanguage,
   truncateForGroq,
@@ -52,6 +57,29 @@ export async function POST(request: Request) {
   }
 
   try {
+    // 1. Check daily free quota before extracting/calling Groq AI
+    const usageCheck = await checkDailyUsage(request);
+    if (!usageCheck.allowed) {
+      const limitMsg = usageCheck.identity.isAuthenticated
+        ? `لقد استهلكت حصتك اليومية المجانية (${usageCheck.status.limit} حزم). يمكنك العودة غداً لتوليد المزيد من الحزم.`
+        : `لقد استهلكت الحصة اليومية المجانية للزوار (${usageCheck.status.limit} حزم). سجّل الدخول لرفع حدك اليومي أو عُد غداً.`;
+
+      const limitRes = NextResponse.json(
+        {
+          error: limitMsg,
+          code: "DAILY_LIMIT_REACHED",
+          usage: usageCheck.status,
+        },
+        { status: 429 }
+      );
+      attachGuestUsageCookies(
+        limitRes,
+        usageCheck.identity,
+        usageCheck.status.used
+      );
+      return limitRes;
+    }
+
     const contentType = request.headers.get("content-type") || "";
     let rawText = "";
     let sourceType: SourceType = "text";
@@ -250,7 +278,10 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({
+    // 2. Record daily consumption ONLY after successful AI pack generation
+    const updatedUsage = await recordDailyUsage(usageCheck.identity);
+
+    const successRes = NextResponse.json({
       pack: normalizedPack,
       meta: {
         sourceType,
@@ -259,8 +290,11 @@ export async function POST(request: Request) {
         sourceWordCount: originalWordCount,
         wasTruncated,
         model: usedModel,
+        usage: updatedUsage,
       },
     });
+    attachGuestUsageCookies(successRes, usageCheck.identity, updatedUsage.used);
+    return successRes;
   } catch (err) {
     if (err instanceof ExtractorError) {
       return NextResponse.json(

@@ -2,8 +2,11 @@
 
 import React from "react";
 import {
+  Cloud,
   FileText,
+  HardDrive,
   History,
+  RefreshCw,
   Trash2,
   Type,
   X,
@@ -19,6 +22,12 @@ interface HistoryDrawerProps {
   activePackId: string | null;
   uiLang: UILanguage;
   copy: CopyBundle;
+  isSignedIn: boolean;
+  userEmail?: string;
+  autoSyncEnabled: boolean;
+  isSyncing: boolean;
+  onToggleAutoSync: (enabled: boolean) => void;
+  onSyncLocalPacks: () => void;
   onSelectPack: (pack: StudyPackRecord) => void;
   onDeletePack: (id: string) => void;
   onClearAll: () => void;
@@ -31,11 +40,19 @@ export function HistoryDrawer({
   activePackId,
   uiLang,
   copy,
+  isSignedIn,
+  userEmail,
+  autoSyncEnabled,
+  isSyncing,
+  onToggleAutoSync,
+  onSyncLocalPacks,
   onSelectPack,
   onDeletePack,
   onClearAll,
 }: HistoryDrawerProps) {
   if (!isOpen) return null;
+
+  const unsyncedCount = packs.filter((p) => !p.syncedToCloud).length;
 
   const formatDate = (iso: string) => {
     try {
@@ -64,9 +81,16 @@ export function HistoryDrawer({
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
               <History className="h-5 w-5" />
             </div>
-            <h2 className="text-base font-bold text-slate-900">
-              {copy.historyTitle}
-            </h2>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                {copy.historyTitle}
+              </h2>
+              <p className="text-[11px] font-medium text-slate-500">
+                {isSignedIn
+                  ? `${copy.historyCloudActive}${userEmail ? ` (${userEmail})` : ""}`
+                  : copy.historyLocalOnly}
+              </p>
+            </div>
           </div>
 
           <button
@@ -78,6 +102,39 @@ export function HistoryDrawer({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Cloud Sync Controls (when signed in) */}
+        {isSignedIn && (
+          <div className="space-y-2.5 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-slate-700">
+              <span>{copy.historyAutoSyncLabel}</span>
+              <input
+                type="checkbox"
+                checked={autoSyncEnabled}
+                onChange={(e) => onToggleAutoSync(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+            </label>
+
+            {unsyncedCount > 0 && (
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={onSyncLocalPacks}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`}
+                />
+                <span>
+                  {isSyncing
+                    ? copy.historySyncing
+                    : `${copy.historySyncNowBtn} (${unsyncedCount})`}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto p-4">
           {packs.length === 0 ? (
@@ -128,14 +185,44 @@ export function HistoryDrawer({
                           >
                             {pack.title}
                           </p>
-                          <p className="mt-1 truncate text-[11px] text-slate-500">
-                            {formatDate(pack.createdAt)} •{" "}
-                            {pack.flashcards.length} {copy.historyCardsLabel} •{" "}
-                            {pack.quiz.length} {copy.historyQuizLabel}
-                            {pack.lastQuizScore
-                              ? ` • ${pack.lastQuizScore.correct}/${pack.lastQuizScore.total}`
-                              : ""}
-                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            <span>{formatDate(pack.createdAt)}</span>
+                            <span>•</span>
+                            <span>
+                              {pack.flashcards.length} {copy.historyCardsLabel}
+                            </span>
+                            <span>•</span>
+                            <span>
+                              {pack.quiz.length} {copy.historyQuizLabel}
+                            </span>
+                            {pack.lastQuizScore && (
+                              <span>
+                                • {pack.lastQuizScore.correct}/
+                                {pack.lastQuizScore.total}
+                              </span>
+                            )}
+                            {isSignedIn && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  pack.syncedToCloud
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-amber-50 text-amber-700"
+                                }`}
+                              >
+                                {pack.syncedToCloud ? (
+                                  <>
+                                    <Cloud className="h-2.5 w-2.5" />
+                                    <span>{copy.historyCloudBadge}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <HardDrive className="h-2.5 w-2.5" />
+                                    <span>{copy.historyLocalBadge}</span>
+                                  </>
+                                )}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
 

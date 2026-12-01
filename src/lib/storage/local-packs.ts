@@ -2,7 +2,8 @@ import type { StudyPackRecord, UILanguage } from "@/types/mindsnap";
 
 const PACKS_STORAGE_KEY = "mindsnap_packs_v1";
 const UI_LANG_STORAGE_KEY = "mindsnap_ui_lang_v1";
-const MAX_LOCAL_PACKS = 25;
+const AUTO_SYNC_STORAGE_KEY = "mindsnap_auto_sync_v1";
+const MAX_LOCAL_PACKS = 50;
 
 const EMPTY_PACKS: StudyPackRecord[] = [];
 const listeners = new Set<() => void>();
@@ -25,7 +26,12 @@ export function subscribeLocalStore(listener: () => void): () => void {
   if (isBrowser() && !storageEventBound) {
     storageEventBound = true;
     window.addEventListener("storage", (e) => {
-      if (e.key === PACKS_STORAGE_KEY || e.key === UI_LANG_STORAGE_KEY || e.key === null) {
+      if (
+        e.key === PACKS_STORAGE_KEY ||
+        e.key === UI_LANG_STORAGE_KEY ||
+        e.key === AUTO_SYNC_STORAGE_KEY ||
+        e.key === null
+      ) {
         notifyListeners();
       }
     });
@@ -56,6 +62,30 @@ export function saveUiLanguage(lang: UILanguage): void {
     window.localStorage.setItem(UI_LANG_STORAGE_KEY, lang);
   } catch {
     // Ignore storage errors
+  }
+  notifyListeners();
+}
+
+export function getServerAutoSyncSnapshot(): boolean {
+  return true;
+}
+
+export function loadAutoSyncPreference(): boolean {
+  if (!isBrowser()) return true;
+  try {
+    const val = window.localStorage.getItem(AUTO_SYNC_STORAGE_KEY);
+    return val !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function saveAutoSyncPreference(enabled: boolean): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(AUTO_SYNC_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Ignore
   }
   notifyListeners();
 }
@@ -116,6 +146,11 @@ function persistPacks(packs: StudyPackRecord[]): void {
   notifyListeners();
 }
 
+export function saveAllLocalPacks(packs: StudyPackRecord[]): StudyPackRecord[] {
+  persistPacks(packs);
+  return loadLocalPacks();
+}
+
 export function saveLocalPack(pack: StudyPackRecord): StudyPackRecord[] {
   const existing = loadLocalPacks().filter((item) => item.id !== pack.id);
   const next = [pack, ...existing].slice(0, MAX_LOCAL_PACKS);
@@ -126,7 +161,10 @@ export function saveLocalPack(pack: StudyPackRecord): StudyPackRecord[] {
 export function updateLocalPackProgress(
   id: string,
   patch: Partial<
-    Pick<StudyPackRecord, "masteredCardIds" | "reviewCardIds" | "lastQuizScore">
+    Pick<
+      StudyPackRecord,
+      "masteredCardIds" | "reviewCardIds" | "lastQuizScore" | "syncedToCloud"
+    >
   >
 ): StudyPackRecord[] {
   const packs = loadLocalPacks();

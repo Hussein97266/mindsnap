@@ -57,6 +57,16 @@ export interface StudyPackRecord extends StudyPackContent {
     correct: number;
     total: number;
   };
+  syncedToCloud?: boolean;
+}
+
+export interface DailyUsageStatus {
+  used: number;
+  limit: number;
+  remaining: number;
+  isAuthenticated: boolean;
+  usageDate: string;
+  supabaseConfigured?: boolean;
 }
 
 export type ExtractionErrorCode =
@@ -97,4 +107,5 @@ export interface ApiErrorResponse {
   title?: string;
   authorName?: string;
   thumbnailUrl?: string;
+  usage?: DailyUsageStatus;
 }

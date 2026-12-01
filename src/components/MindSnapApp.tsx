@@ -1,7 +1,20 @@
 "use client";
 
-import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { History, Languages, Sparkles } from "lucide-react";
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  History,
+  Languages,
+  LogIn,
+  LogOut,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { AuthModal } from "@/components/AuthModal";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import {
@@ -19,26 +32,43 @@ import { COPY } from "@/lib/i18n";
 import {
   clearLocalPacks,
   deleteLocalPack,
+  getServerAutoSyncSnapshot,
   getServerPacksSnapshot,
   getServerUiLangSnapshot,
+  loadAutoSyncPreference,
   loadLocalPacks,
   loadUiLanguage,
+  saveAllLocalPacks,
+  saveAutoSyncPreference,
   saveLocalPack,
   saveUiLanguage,
   subscribeLocalStore,
   updateLocalPackProgress,
 } from "@/lib/storage/local-packs";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  clearCloudStudyPacks,
   deleteCloudStudyPack,
+  fetchCloudStudyPacks,
+  generatePackUuid,
+  mergeCloudAndLocalPacks,
   syncCloudStudyPack,
+  syncMultipleCloudPacks,
 } from "@/lib/supabase/packs";
 import type {
   ApiErrorResponse,
+  DailyUsageStatus,
   ExtractResponse,
   SourceType,
   StudyPackContent,
   StudyPackRecord,
 } from "@/types/mindsnap";
+
+interface AuthUserState {
+  id: string;
+  email?: string;
+  accessToken: string;
+}
 
 export function MindSnapApp() {
   const uiLang = useSyncExternalStore(
@@ -51,11 +81,20 @@ export function MindSnapApp() {
     loadLocalPacks,
     getServerPacksSnapshot
   );
+  const autoSyncEnabled = useSyncExternalStore(
+    subscribeLocalStore,
+    loadAutoSyncPreference,
+    getServerAutoSyncSnapshot
+  );
 
   const [selectedPackId, setSelectedPackId] = useState<string | null | undefined>(
     undefined
   );
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserState | null>(null);
+  const [dailyUsage, setDailyUsage] = useState<DailyUsageStatus | null>(null);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
 
   const [loadingStage, setLoadingStage] = useState<
     "idle" | "extracting" | "generating"
@@ -74,6 +113,110 @@ export function MindSnapApp() {
     document.documentElement.dir = uiLang === "ar" ? "rtl" : "ltr";
   }, [uiLang]);
 
+  const refreshUsageQuota = useCallback(async (accessToken?: string) => {
+    try {
+      const res = await fetch("/api/usage", {
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as DailyUsageStatus;
+      setDailyUsage(data);
+    } catch {
+      // Ignore usage fetch failures
+    }
+  }, []);
+
+  const syncAccountLibrary = useCallback(
+    async (shouldAutoUploadLocal: boolean) => {
+      setIsSyncingCloud(true);
+      try {
+        const cloudPacks = await fetchCloudStudyPacks();
+        const localPacks = loadLocalPacks();
+        let merged = mergeCloudAndLocalPacks(cloudPacks, localPacks);
+        saveAllLocalPacks(merged);
+
+        if (shouldAutoUploadLocal) {
+          const unsynced = merged.filter((p) => !p.syncedToCloud);
+          if (unsynced.length > 0) {
+            const uploaded = await syncMultipleCloudPacks(unsynced);
+            if (uploaded.length > 0) {
+              const cloudAfter = await fetchCloudStudyPacks();
+              merged = mergeCloudAndLocalPacks(cloudAfter, loadLocalPacks());
+              saveAllLocalPacks(merged);
+            }
+          }
+        }
+      } finally {
+        setIsSyncingCloud(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    let active = true;
+
+    async function initAuthAndUsage() {
+      if (!supabase) {
+        await refreshUsageQuota();
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+
+      const session = data.session;
+      if (session?.user && session.access_token) {
+        setAuthUser({
+          id: session.user.id,
+          email: session.user.email ?? undefined,
+          accessToken: session.access_token,
+        });
+        await Promise.all([
+          refreshUsageQuota(session.access_token),
+          syncAccountLibrary(loadAutoSyncPreference()),
+        ]);
+      } else {
+        setAuthUser(null);
+        await refreshUsageQuota();
+      }
+    }
+
+    void initAuthAndUsage();
+
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!active) return;
+        if (session?.user && session.access_token) {
+          setAuthUser({
+            id: session.user.id,
+            email: session.user.email ?? undefined,
+            accessToken: session.access_token,
+          });
+          void refreshUsageQuota(session.access_token);
+          void syncAccountLibrary(loadAutoSyncPreference());
+        } else {
+          setAuthUser(null);
+          void refreshUsageQuota();
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [refreshUsageQuota, syncAccountLibrary]);
+
   const activePack =
     selectedPackId === undefined
       ? (savedPacks[0] ?? null)
@@ -89,6 +232,9 @@ export function MindSnapApp() {
     payload: ApiErrorResponse | null,
     fallback: string
   ) => {
+    if (payload?.code === "DAILY_LIMIT_REACHED") {
+      return authUser ? copy.dailyLimitUserError : copy.dailyLimitGuestError;
+    }
     if (payload?.code && copy.errors[payload.code]) {
       return copy.errors[payload.code];
     }
@@ -97,6 +243,20 @@ export function MindSnapApp() {
 
   const handleToggleLanguage = () => {
     saveUiLanguage(uiLang === "ar" ? "en" : "ar");
+  };
+
+  const handleSignOut = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setAuthUser(null);
+    await refreshUsageQuota();
+  };
+
+  const handleManualSyncLocalPacks = async () => {
+    if (!authUser) return;
+    await syncAccountLibrary(true);
   };
 
   const handleSubmit = async (submission: GenerateSubmission) => {
@@ -211,9 +371,24 @@ export function MindSnapApp() {
 
       setLoadingStage("generating");
 
+      // Obtain fresh session token if signed in
+      let activeAccessToken = authUser?.accessToken;
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session?.access_token) {
+          activeAccessToken = sessionData.session.access_token;
+        }
+      }
+
       const genRes = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(activeAccessToken
+            ? { Authorization: `Bearer ${activeAccessToken}` }
+            : {}),
+        },
         body: JSON.stringify({
           text: preparedText,
           sourceType: effectiveSourceType,
@@ -232,11 +407,15 @@ export function MindSnapApp() {
               outputLanguage: "auto" | "ar" | "en";
               sourceWordCount: number;
               wasTruncated: boolean;
+              usage?: DailyUsageStatus;
             };
           } & ApiErrorResponse)
         | null;
 
       if (!genRes.ok || !genPayload?.pack || !genPayload?.meta) {
+        if (genPayload?.usage) {
+          setDailyUsage(genPayload.usage);
+        }
         setErrorState({
           message: resolveErrorText(
             genPayload,
@@ -249,16 +428,17 @@ export function MindSnapApp() {
         return;
       }
 
+      if (genPayload.meta.usage) {
+        setDailyUsage(genPayload.meta.usage);
+      }
+
       if (submission.sourceType === "youtube") {
         setYoutubeFallback(null);
       }
 
       const newRecord: StudyPackRecord = {
         ...genPayload.pack,
-        id:
-          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID()
-            : `pack-${Date.now()}`,
+        id: generatePackUuid(),
         createdAt: new Date().toISOString(),
         sourceType: genPayload.meta.sourceType,
         sourceLabel: genPayload.meta.sourceLabel,
@@ -267,12 +447,19 @@ export function MindSnapApp() {
         wasTruncated: genPayload.meta.wasTruncated,
         masteredCardIds: [],
         reviewCardIds: [],
+        syncedToCloud: false,
       };
 
       saveLocalPack(newRecord);
       setSelectedPackId(newRecord.id);
 
-      void syncCloudStudyPack(newRecord);
+      if (authUser) {
+        void syncCloudStudyPack(newRecord).then((ok) => {
+          if (ok) {
+            updateLocalPackProgress(newRecord.id, { syncedToCloud: true });
+          }
+        });
+      }
 
       window.requestAnimationFrame(() => {
         document
@@ -305,7 +492,9 @@ export function MindSnapApp() {
       masteredCardIds,
       reviewCardIds,
     });
-    void syncCloudStudyPack(updated);
+    if (authUser) {
+      void syncCloudStudyPack(updated);
+    }
   };
 
   const handleSaveQuizScore = (lastQuizScore: {
@@ -318,7 +507,9 @@ export function MindSnapApp() {
       lastQuizScore,
     };
     updateLocalPackProgress(activePack.id, { lastQuizScore });
-    void syncCloudStudyPack(updated);
+    if (authUser) {
+      void syncCloudStudyPack(updated);
+    }
   };
 
   const handleDeletePack = (id: string) => {
@@ -326,12 +517,17 @@ export function MindSnapApp() {
     if (activePack?.id === id) {
       setSelectedPackId(nextList[0]?.id ?? null);
     }
-    void deleteCloudStudyPack(id);
+    if (authUser) {
+      void deleteCloudStudyPack(id);
+    }
   };
 
   const handleClearAll = () => {
     clearLocalPacks();
     setSelectedPackId(null);
+    if (authUser) {
+      void clearCloudStudyPacks();
+    }
   };
 
   const scrollToInput = () => {
@@ -344,7 +540,7 @@ export function MindSnapApp() {
     <div className="flex min-h-screen flex-col bg-linear-to-b from-indigo-50/60 via-slate-50 to-emerald-50/30">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size={38} className="shrink-0 drop-shadow-xs" />
             <div className="min-w-0">
@@ -362,8 +558,56 @@ export function MindSnapApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <PwaInstallButton copy={copy} />
+
+            {/* User Account / Quota / Sign In */}
+            {authUser ? (
+              <div className="flex items-center gap-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-2.5 py-1.5 text-xs">
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span
+                  className="hidden max-w-[140px] truncate font-semibold text-slate-800 md:inline"
+                  dir="ltr"
+                  title={authUser.email}
+                >
+                  {authUser.email}
+                </span>
+                {dailyUsage && (
+                  <span className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-700 shadow-2xs">
+                    {dailyUsage.remaining}/{dailyUsage.limit}{" "}
+                    <span className="hidden sm:inline">
+                      {copy.remainingTodayLabel}
+                    </span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-white hover:text-rose-600"
+                  title={copy.signOutBtn}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{copy.signOutBtn}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {dailyUsage && (
+                  <span className="hidden rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-slate-600 sm:inline-flex">
+                    {dailyUsage.remaining}/{dailyUsage.limit}{" "}
+                    {copy.remainingTodayLabel}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsAuthOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50 sm:text-sm"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>{copy.signInBtn}</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -430,6 +674,8 @@ export function MindSnapApp() {
             loadingSourceType={loadingSourceType}
             errorState={errorState}
             youtubeFallback={youtubeFallback}
+            isSignedIn={Boolean(authUser)}
+            onOpenAuth={() => setIsAuthOpen(true)}
             onClearError={() => setErrorState(null)}
             onClearYoutubeFallback={() => setYoutubeFallback(null)}
             onSubmit={handleSubmit}
@@ -449,6 +695,16 @@ export function MindSnapApp() {
         )}
       </main>
 
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        copy={copy}
+        onAuthSuccess={() => {
+          setErrorState(null);
+        }}
+      />
+
       {/* Saved Packs Drawer */}
       <HistoryDrawer
         isOpen={isHistoryOpen}
@@ -457,6 +713,14 @@ export function MindSnapApp() {
         activePackId={activePack?.id ?? null}
         uiLang={uiLang}
         copy={copy}
+        isSignedIn={Boolean(authUser)}
+        userEmail={authUser?.email}
+        autoSyncEnabled={autoSyncEnabled}
+        isSyncing={isSyncingCloud}
+        onToggleAutoSync={(enabled) => {
+          saveAutoSyncPreference(enabled);
+        }}
+        onSyncLocalPacks={handleManualSyncLocalPacks}
         onSelectPack={(pack) => {
           setSelectedPackId(pack.id);
           window.requestAnimationFrame(() => {

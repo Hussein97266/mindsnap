@@ -38,6 +38,26 @@ export interface CopyBundle {
   installIosStep2: string;
   installIosStep3: string;
   close: string;
+  signInBtn: string;
+  signOutBtn: string;
+  remainingTodayLabel: string;
+  dailyQuotaBadge: string;
+  authModalSignInTitle: string;
+  authModalSignUpTitle: string;
+  authModalSubtitle: string;
+  authModeSignIn: string;
+  authModeSignUp: string;
+  authEmailLabel: string;
+  authEmailPlaceholder: string;
+  authPasswordLabel: string;
+  authPasswordPlaceholder: string;
+  authSubmitSignIn: string;
+  authSubmitSignUp: string;
+  authSubmitting: string;
+  authSignUpConfirmEmail: string;
+  authSupabaseNotConfigured: string;
+  authGenericError: string;
+  signInToUnlockLimit: string;
   tabs: {
     youtube: string;
     pdf: string;
@@ -128,6 +148,15 @@ export interface CopyBundle {
   historyDelete: string;
   historyCardsLabel: string;
   historyQuizLabel: string;
+  historyCloudActive: string;
+  historyLocalOnly: string;
+  historyAutoSyncLabel: string;
+  historySyncNowBtn: string;
+  historySyncing: string;
+  historyCloudBadge: string;
+  historyLocalBadge: string;
+  dailyLimitGuestError: string;
+  dailyLimitUserError: string;
   errors: Record<string, string>;
 }
 
@@ -149,6 +178,29 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     installIosStep2: "2. مرّر للأسفل واختر \"إضافة إلى الصفحة الرئيسية\" (Add to Home Screen).",
     installIosStep3: "3. اضغط \"إضافة\" (Add) في الزاوية العلوية ليظهر MindSnap كتطبيق مستقل.",
     close: "إغلاق",
+    signInBtn: "تسجيل الدخول",
+    signOutBtn: "خروج",
+    remainingTodayLabel: "متبقي اليوم",
+    dailyQuotaBadge: "الحصة اليومية",
+    authModalSignInTitle: "تسجيل الدخول إلى MindSnap",
+    authModalSignUpTitle: "إنشاء حساب MindSnap جديد",
+    authModalSubtitle:
+      "زامن حزم المراجعة سحابياً عبر أجهزتك واحصل على حصة يومية أكبر للتوليد.",
+    authModeSignIn: "تسجيل الدخول",
+    authModeSignUp: "حساب جديد",
+    authEmailLabel: "البريد الإلكتروني",
+    authEmailPlaceholder: "name@example.com",
+    authPasswordLabel: "كلمة المرور",
+    authPasswordPlaceholder: "6 أحرف على الأقل",
+    authSubmitSignIn: "تسجيل الدخول",
+    authSubmitSignUp: "إنشاء الحساب",
+    authSubmitting: "جارٍ المتابعة...",
+    authSignUpConfirmEmail:
+      "تم إنشاء الحساب بنجاح! تحقق من بريدك الإلكتروني لتأكيد الحساب إذا كان مطلوباً ثم سجّل الدخول.",
+    authSupabaseNotConfigured:
+      "متغيرات Supabase غير مضافة في البيئة حالياً؛ يواصل التطبيق العمل محلياً عبر localStorage بشكل كامل دون أي قيود.",
+    authGenericError: "تعذّر إتمام المصادقة. تأكد من البيانات وحاول مجدداً.",
+    signInToUnlockLimit: "تسجيل الدخول لزيادة الحد اليومي",
     tabs: {
       youtube: "رابط YouTube",
       pdf: "رفع ملف",
@@ -240,13 +292,24 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     quizCorrectBadge: "إجابة صحيحة",
     quizIncorrectBadge: "إجابة غير صحيحة",
     quizExplanation: "التوضيح:",
-    historyTitle: "حزم المراجعة المحفوظة محلياً",
+    historyTitle: "سجل حزم المراجعة",
     historyEmpty:
       "لا توجد حزم محفوظة بعد. أنشئ أول حزمة وسُتحفظ تلقائياً هنا للعودة إليها فوراً.",
     historyClearAll: "مسح السجل",
     historyDelete: "حذف",
     historyCardsLabel: "بطاقة",
     historyQuizLabel: "أسئلة",
+    historyCloudActive: "متزامن مع حسابك السحابي",
+    historyLocalOnly: "محفوظة محلياً على هذا الجهاز",
+    historyAutoSyncLabel: "مزامنة الحزم المحلية القديمة تلقائياً مع الحساب",
+    historySyncNowBtn: "مزامنة الحزم المحلية",
+    historySyncing: "جارٍ المزامنة...",
+    historyCloudBadge: "سحابي",
+    historyLocalBadge: "محلي",
+    dailyLimitGuestError:
+      "وصلت إلى الحد اليومي المجاني للزوار. سجّل الدخول لزيادة حصتك اليومية أو عُد غداً.",
+    dailyLimitUserError:
+      "استهلكت كامل حصتك اليومية المجانية اليوم. تتجدد الحصة تلقائياً غداً.",
     errors: {
       INVALID_YOUTUBE_URL:
         "رابط YouTube غير صالح. يرجى التأكد من الرابط والمحاولة مجدداً.",
@@ -274,6 +337,8 @@ export const COPY: Record<UILanguage, CopyBundle> = {
         "تعذّر الوصول إلى نماذج Groq المتاحة حالياً. تأكد من صلاحيات النموذج أو حدّد GROQ_MODEL في إعدادات البيئة.",
       RATE_LIMIT:
         "تم تجاوز حد الطلبات المؤقت في Groq API. انتظر بضع ثوانٍ ثم أعد المحاولة.",
+      DAILY_LIMIT_REACHED:
+        "لقد استهلكت الحصة اليومية المجانية المتاحة اليوم. يمكنك تسجيل الدخول لرفع الحد أو العودة غداً.",
     },
   },
   en: {
@@ -293,6 +358,29 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     installIosStep2: "2. Scroll down and tap \"Add to Home Screen\".",
     installIosStep3: "3. Tap \"Add\" in the top corner to launch MindSnap like a native app.",
     close: "Close",
+    signInBtn: "Sign In",
+    signOutBtn: "Sign Out",
+    remainingTodayLabel: "left today",
+    dailyQuotaBadge: "Daily quota",
+    authModalSignInTitle: "Sign In to MindSnap",
+    authModalSignUpTitle: "Create MindSnap Account",
+    authModalSubtitle:
+      "Sync your study packs across devices and unlock higher daily generation limits.",
+    authModeSignIn: "Sign In",
+    authModeSignUp: "Sign Up",
+    authEmailLabel: "Email Address",
+    authEmailPlaceholder: "name@example.com",
+    authPasswordLabel: "Password",
+    authPasswordPlaceholder: "At least 6 characters",
+    authSubmitSignIn: "Sign In",
+    authSubmitSignUp: "Create Account",
+    authSubmitting: "Submitting...",
+    authSignUpConfirmEmail:
+      "Account created! Check your inbox if email confirmation is enabled, then sign in.",
+    authSupabaseNotConfigured:
+      "Supabase environment variables are not configured yet. MindSnap continues working smoothly with localStorage.",
+    authGenericError: "Authentication failed. Check your credentials and retry.",
+    signInToUnlockLimit: "Sign In for Higher Daily Limit",
     tabs: {
       youtube: "YouTube Link",
       pdf: "Upload File",
@@ -384,13 +472,24 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     quizCorrectBadge: "Correct",
     quizIncorrectBadge: "Incorrect",
     quizExplanation: "Why:",
-    historyTitle: "Locally Saved Study Packs",
+    historyTitle: "Saved Study Packs",
     historyEmpty:
-      "No saved packs yet. Generate your first pack and it will appear here for instant offline-ready review.",
+      "No saved packs yet. Generate your first pack and it will appear here for instant review.",
     historyClearAll: "Clear All",
     historyDelete: "Delete",
     historyCardsLabel: "cards",
     historyQuizLabel: "questions",
+    historyCloudActive: "Synced with your cloud account",
+    historyLocalOnly: "Stored locally on this device",
+    historyAutoSyncLabel: "Auto-sync older local packs when signing in",
+    historySyncNowBtn: "Sync Local Packs",
+    historySyncing: "Syncing...",
+    historyCloudBadge: "Cloud",
+    historyLocalBadge: "Local",
+    dailyLimitGuestError:
+      "You've reached today's free guest limit. Sign in to unlock higher daily usage or come back tomorrow.",
+    dailyLimitUserError:
+      "You've reached today's free generation limit for your account. Your quota resets tomorrow.",
     errors: {
       INVALID_YOUTUBE_URL:
         "Invalid YouTube URL. Please check the link and try again.",
@@ -418,6 +517,8 @@ export const COPY: Record<UILanguage, CopyBundle> = {
         "None of the configured Groq models are currently accessible. Check model permissions or set GROQ_MODEL.",
       RATE_LIMIT:
         "Groq API rate limit reached momentarily. Wait a few seconds and retry.",
+      DAILY_LIMIT_REACHED:
+        "You have reached today's free generation quota. Sign in to unlock more daily packs or try again tomorrow.",
     },
   },
 };
