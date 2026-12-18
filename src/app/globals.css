@@ -71,3 +71,30 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Clean A4 Paper Print / Export PDF Styles */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    overflow: visible !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-section-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

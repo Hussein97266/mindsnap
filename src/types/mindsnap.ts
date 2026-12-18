@@ -46,6 +46,7 @@ export interface StudyPackContent {
 export interface StudyPackRecord extends StudyPackContent {
   id: string;
   createdAt: string;
+  subject?: string;
   sourceType: SourceType;
   sourceLabel: string;
   outputLanguage: OutputLanguage;

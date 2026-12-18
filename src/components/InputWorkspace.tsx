@@ -8,6 +8,7 @@ import {
   ClipboardPaste,
   FileText,
   FileUp,
+  FolderOpen,
   Globe2,
   Info,
   Loader2,
@@ -38,6 +39,7 @@ export interface GenerateSubmission {
   sourceType: SourceType;
   youtubeUrl?: string;
   title?: string;
+  subject?: string;
   uploadedFile?: File;
   text?: string;
   outputLanguage: OutputLanguage;
@@ -46,6 +48,7 @@ export interface GenerateSubmission {
 interface InputWorkspaceProps {
   uiLang: UILanguage;
   copy: CopyBundle;
+  existingSubjects: string[];
   loadingStage: "idle" | "extracting" | "generating";
   loadingSourceType: SourceType;
   errorState: { message: string; code?: string } | null;
@@ -67,6 +70,7 @@ function formatBytes(bytes: number): string {
 export function InputWorkspace({
   uiLang,
   copy,
+  existingSubjects,
   loadingStage,
   loadingSourceType,
   errorState,
@@ -85,6 +89,7 @@ export function InputWorkspace({
   const [localFileError, setLocalFileError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [textInput, setTextInput] = useState("");
+  const [subjectInput, setSubjectInput] = useState("");
   const [outputLanguage, setOutputLanguage] = useState<OutputLanguage>("auto");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,10 +152,13 @@ export function InputWorkspace({
     setLocalFileError(null);
     setClipboardFeedback(null);
 
+    const trimmedSubject = subjectInput.trim();
+
     if (activeTab === "youtube") {
       await onSubmit({
         sourceType: "youtube",
         youtubeUrl: youtubeUrl.trim(),
+        ...(trimmedSubject ? { subject: trimmedSubject } : {}),
         ...(youtubeFallback && youtubeTranscript.trim()
           ? {
               text: youtubeTranscript,
@@ -170,6 +178,7 @@ export function InputWorkspace({
       await onSubmit({
         sourceType: "pdf",
         uploadedFile,
+        ...(trimmedSubject ? { subject: trimmedSubject } : {}),
         outputLanguage,
       });
       return;
@@ -178,6 +187,7 @@ export function InputWorkspace({
     await onSubmit({
       sourceType: "text",
       text: textInput,
+      ...(trimmedSubject ? { subject: trimmedSubject } : {}),
       outputLanguage,
     });
   };
@@ -620,6 +630,66 @@ export function InputWorkspace({
             </div>
           </div>
         )}
+
+        {/* Subject / Folder Selector */}
+        <div className="space-y-2 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="pack-subject-input"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-indigo-600" />
+              <span>{copy.subjectFieldLabel}</span>
+            </label>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+              {copy.subjectOptionalBadge}
+            </span>
+          </div>
+
+          <input
+            id="pack-subject-input"
+            type="text"
+            dir="auto"
+            maxLength={60}
+            value={subjectInput}
+            onChange={(e) => setSubjectInput(e.target.value)}
+            placeholder={copy.subjectFieldPlaceholder}
+            disabled={isBusy}
+            list="mindsnap-subject-suggestions"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 sm:text-sm"
+          />
+
+          {existingSubjects.length > 0 && (
+            <>
+              <datalist id="mindsnap-subject-suggestions">
+                {existingSubjects.map((subj) => (
+                  <option key={subj} value={subj} />
+                ))}
+              </datalist>
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pt-0.5">
+                {existingSubjects.slice(0, 8).map((subj) => {
+                  const isPicked =
+                    subjectInput.trim().toLowerCase() === subj.toLowerCase();
+                  return (
+                    <button
+                      key={subj}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setSubjectInput(isPicked ? "" : subj)}
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        isPicked
+                          ? "border-indigo-300 bg-indigo-100 text-indigo-800"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/50"
+                      }`}
+                    >
+                      {subj}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
 
         {/* Output Language Selector + Generate Button */}
         <div className="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">

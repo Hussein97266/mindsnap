@@ -10,6 +10,7 @@ create table if not exists public.study_packs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users (id) on delete cascade not null,
   title text not null,
+  subject text not null default '',
   source_type text not null check (source_type in ('youtube', 'pdf', 'text')),
   source_label text not null default '',
   output_language text not null default 'auto' check (output_language in ('auto', 'ar', 'en')),
@@ -27,8 +28,14 @@ create table if not exists public.study_packs (
   updated_at timestamptz not null default now()
 );
 
+alter table public.study_packs
+  add column if not exists subject text not null default '';
+
 create index if not exists idx_study_packs_user_created
   on public.study_packs (user_id, created_at desc);
+
+create index if not exists idx_study_packs_user_subject
+  on public.study_packs (user_id, subject);
 
 alter table public.study_packs enable row level security;
 

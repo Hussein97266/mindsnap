@@ -163,7 +163,7 @@ export function updateLocalPackProgress(
   patch: Partial<
     Pick<
       StudyPackRecord,
-      "masteredCardIds" | "reviewCardIds" | "lastQuizScore" | "syncedToCloud"
+      "masteredCardIds" | "reviewCardIds" | "lastQuizScore" | "syncedToCloud" | "subject"
     >
   >
 ): StudyPackRecord[] {

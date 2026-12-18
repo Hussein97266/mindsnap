@@ -5,6 +5,7 @@ interface StudyPackRow {
   id: string;
   user_id: string;
   title: string;
+  subject?: string | null;
   source_type: StudyPackRecord["sourceType"];
   source_label: string;
   output_language: StudyPackRecord["outputLanguage"];
@@ -47,11 +48,17 @@ export function ensureValidPackUuid(pack: StudyPackRecord): StudyPackRecord {
   return { ...pack, id: generatePackUuid() };
 }
 
+function normalizeSubject(subject?: string | null): string {
+  return typeof subject === "string" ? subject.trim() : "";
+}
+
 function rowToRecord(row: StudyPackRow): StudyPackRecord {
+  const subject = normalizeSubject(row.subject);
   return {
     id: row.id,
     createdAt: row.created_at,
     title: row.title,
+    ...(subject ? { subject } : { subject: "" }),
     sourceType: row.source_type,
     sourceLabel: row.source_label,
     outputLanguage: row.output_language,
@@ -69,11 +76,16 @@ function rowToRecord(row: StudyPackRow): StudyPackRecord {
   };
 }
 
-function recordToRow(pack: StudyPackRecord, userId: string) {
+function recordToRow(
+  pack: StudyPackRecord,
+  userId: string,
+  includeSubject = true
+) {
   return {
     id: pack.id,
     user_id: userId,
     title: pack.title,
+    ...(includeSubject ? { subject: normalizeSubject(pack.subject) } : {}),
     source_type: pack.sourceType,
     source_label: pack.sourceLabel,
     output_language: pack.outputLanguage,
@@ -89,6 +101,18 @@ function recordToRow(pack: StudyPackRecord, userId: string) {
     last_quiz_score: pack.lastQuizScore ?? null,
     created_at: pack.createdAt,
   };
+}
+
+function isMissingSubjectColumnError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  const msg = (error.message || "").toLowerCase();
+  return (
+    (error.code === "42703" || error.code === "PGRST204") &&
+    msg.includes("subject")
+  );
 }
 
 export async function fetchCloudStudyPacks(): Promise<StudyPackRecord[]> {
@@ -118,7 +142,14 @@ export async function syncCloudStudyPack(pack: StudyPackRecord): Promise<boolean
   const normalized = ensureValidPackUuid(pack);
   const { error } = await supabase
     .from("study_packs")
-    .upsert(recordToRow(normalized, userData.user.id));
+    .upsert(recordToRow(normalized, userData.user.id, true));
+
+  if (error && isMissingSubjectColumnError(error)) {
+    const fallback = await supabase
+      .from("study_packs")
+      .upsert(recordToRow(normalized, userData.user.id, false));
+    return !fallback.error;
+  }
 
   return !error;
 }
@@ -133,9 +164,17 @@ export async function syncMultipleCloudPacks(
   if (!userData.user) return [];
 
   const normalized = packs.map(ensureValidPackUuid);
-  const rows = normalized.map((p) => recordToRow(p, userData.user!.id));
+  const rows = normalized.map((p) => recordToRow(p, userData.user!.id, true));
 
   const { error } = await supabase.from("study_packs").upsert(rows);
+  if (error && isMissingSubjectColumnError(error)) {
+    const fallbackRows = normalized.map((p) =>
+      recordToRow(p, userData.user!.id, false)
+    );
+    const fallback = await supabase.from("study_packs").upsert(fallbackRows);
+    if (fallback.error) return [];
+    return normalized.map((p) => ({ ...p, syncedToCloud: true }));
+  }
   if (error) return [];
 
   return normalized.map((p) => ({ ...p, syncedToCloud: true }));
@@ -174,13 +213,21 @@ export function mergeCloudAndLocalPacks(
   const byId = new Map<string, StudyPackRecord>();
 
   for (const local of localPacks) {
-    byId.set(local.id, { ...local, syncedToCloud: false });
+    byId.set(local.id, {
+      ...local,
+      subject: normalizeSubject(local.subject),
+      syncedToCloud: false,
+    });
   }
 
   for (const cloud of cloudPacks) {
     const existingLocal = byId.get(cloud.id);
     if (!existingLocal) {
-      byId.set(cloud.id, { ...cloud, syncedToCloud: true });
+      byId.set(cloud.id, {
+        ...cloud,
+        subject: normalizeSubject(cloud.subject),
+        syncedToCloud: true,
+      });
       continue;
     }
     // Preserve richer progress if local progress is ahead
@@ -193,6 +240,8 @@ export function mergeCloudAndLocalPacks(
 
     byId.set(cloud.id, {
       ...cloud,
+      subject:
+        normalizeSubject(cloud.subject) || normalizeSubject(existingLocal.subject),
       masteredCardIds: mergedMastered,
       reviewCardIds: mergedReview,
       lastQuizScore: existingLocal.lastQuizScore ?? cloud.lastQuizScore,

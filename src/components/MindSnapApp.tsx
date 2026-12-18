@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -216,6 +217,19 @@ export function MindSnapApp() {
       authListener.subscription.unsubscribe();
     };
   }, [refreshUsageQuota, syncAccountLibrary]);
+
+  const existingSubjects = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const pack of savedPacks) {
+      const clean = (pack.subject ?? "").trim();
+      if (clean) {
+        counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => (b[1] !== a[1] ? b[1] - a[1] : a[0].localeCompare(b[0])))
+      .map(([name]) => name);
+  }, [savedPacks]);
 
   const activePack =
     selectedPackId === undefined
@@ -440,6 +454,7 @@ export function MindSnapApp() {
         ...genPayload.pack,
         id: generatePackUuid(),
         createdAt: new Date().toISOString(),
+        subject: (submission.subject ?? "").trim(),
         sourceType: genPayload.meta.sourceType,
         sourceLabel: genPayload.meta.sourceLabel,
         outputLanguage: genPayload.meta.outputLanguage,
@@ -512,6 +527,21 @@ export function MindSnapApp() {
     }
   };
 
+  const handleUpdatePackSubject = (id: string, subject: string) => {
+    const cleanSubject = subject.trim();
+    const target = savedPacks.find((p) => p.id === id);
+    updateLocalPackProgress(id, { subject: cleanSubject });
+    if (authUser && target) {
+      void syncCloudStudyPack({ ...target, subject: cleanSubject }).then(
+        (ok) => {
+          if (ok) {
+            updateLocalPackProgress(id, { syncedToCloud: true });
+          }
+        }
+      );
+    }
+  };
+
   const handleDeletePack = (id: string) => {
     const nextList = deleteLocalPack(id);
     if (activePack?.id === id) {
@@ -537,9 +567,9 @@ export function MindSnapApp() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-linear-to-b from-indigo-50/60 via-slate-50 to-emerald-50/30">
+    <div className="flex min-h-screen flex-col bg-linear-to-b from-indigo-50/60 via-slate-50 to-emerald-50/30 print:min-h-0 print:bg-white">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size={38} className="shrink-0 drop-shadow-xs" />
@@ -637,9 +667,9 @@ export function MindSnapApp() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8 print:max-w-none print:gap-0 print:p-0">
         {/* Hero Banner */}
-        <section className="space-y-3 text-center sm:space-y-4">
+        <section className="space-y-3 text-center sm:space-y-4 print:hidden">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white px-3.5 py-1 text-xs font-bold text-indigo-700 shadow-2xs">
             <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
             <span>{copy.heroBadge}</span>
@@ -666,10 +696,11 @@ export function MindSnapApp() {
         </section>
 
         {/* Input Panel */}
-        <div id="mindsnap-input">
+        <div id="mindsnap-input" className="print:hidden">
           <InputWorkspace
             uiLang={uiLang}
             copy={copy}
+            existingSubjects={existingSubjects}
             loadingStage={loadingStage}
             loadingSourceType={loadingSourceType}
             errorState={errorState}
@@ -688,8 +719,12 @@ export function MindSnapApp() {
             pack={activePack}
             uiLang={uiLang}
             copy={copy}
+            existingSubjects={existingSubjects}
             onUpdateCardProgress={handleUpdateCardProgress}
             onSaveQuizScore={handleSaveQuizScore}
+            onUpdateSubject={(subject) =>
+              handleUpdatePackSubject(activePack.id, subject)
+            }
             onCreateNew={scrollToInput}
           />
         )}
@@ -721,6 +756,7 @@ export function MindSnapApp() {
           saveAutoSyncPreference(enabled);
         }}
         onSyncLocalPacks={handleManualSyncLocalPacks}
+        onUpdatePackSubject={handleUpdatePackSubject}
         onSelectPack={(pack) => {
           setSelectedPackId(pack.id);
           window.requestAnimationFrame(() => {

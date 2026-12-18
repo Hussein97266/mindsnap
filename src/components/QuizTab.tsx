@@ -1,9 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
+import {
+  Award,
+  CheckCircle2,
+  Info,
+  RotateCcw,
+  Sparkles,
+  Target,
+  XCircle,
+} from "lucide-react";
 import type { CopyBundle } from "@/lib/i18n";
-import type { StudyPackRecord } from "@/types/mindsnap";
+import {
+  buildInteractiveQuiz,
+  shuffleQuestionOptions,
+} from "@/lib/quiz-utils";
+import type { QuizQuestion, StudyPackRecord } from "@/types/mindsnap";
 
 interface QuizTabProps {
   pack: StudyPackRecord;
@@ -12,19 +24,37 @@ interface QuizTabProps {
 }
 
 export function QuizTab({ pack, copy, onSaveScore }: QuizTabProps) {
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>(
-    {}
+  const [initialBundle] = useState(() => buildInteractiveQuiz(pack));
+  const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>(
+    () => initialBundle.questions
   );
+  const [isMistakesRound, setIsMistakesRound] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<
+    Record<string, number>
+  >({});
 
   const quizDir = pack.detectedLanguage === "ar" ? "rtl" : "ltr";
-  const totalQuestions = pack.quiz.length;
+  const totalQuestions = activeQuestions.length;
   const answeredCount = Object.keys(selectedAnswers).length;
-  const correctCount = pack.quiz.reduce((acc, q) => {
-    return selectedAnswers[q.id] === q.correctIndex ? acc + 1 : acc;
-  }, 0);
+
+  const correctCount = activeQuestions.reduce(
+    (acc, q) => (selectedAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
+    0
+  );
+  const wrongQuestions = activeQuestions.filter(
+    (q) =>
+      q.id in selectedAnswers && selectedAnswers[q.id] !== q.correctIndex
+  );
+  const wrongCount = wrongQuestions.length;
+
   const isCompleted = answeredCount === totalQuestions && totalQuestions > 0;
   const percentage =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+
+  const correctPct =
+    totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0;
+  const wrongPct =
+    totalQuestions > 0 ? (wrongCount / totalQuestions) * 100 : 0;
 
   const handleSelectOption = (questionId: string, optionIdx: number) => {
     if (questionId in selectedAnswers) return;
@@ -33,82 +63,171 @@ export function QuizTab({ pack, copy, onSaveScore }: QuizTabProps) {
     setSelectedAnswers(next);
 
     if (Object.keys(next).length === totalQuestions) {
-      const finalCorrect = pack.quiz.reduce(
+      const finalCorrect = activeQuestions.reduce(
         (acc, q) => (next[q.id] === q.correctIndex ? acc + 1 : acc),
         0
       );
-      onSaveScore({ correct: finalCorrect, total: totalQuestions });
+      if (!isMistakesRound) {
+        onSaveScore({ correct: finalCorrect, total: totalQuestions });
+      } else if (finalCorrect === totalQuestions) {
+        onSaveScore({
+          correct: initialBundle.questions.length,
+          total: initialBundle.questions.length,
+        });
+      }
     }
   };
 
-  const handleRetake = () => {
+  const handleRetryMistakesOnly = () => {
+    if (wrongQuestions.length === 0) return;
+    setActiveQuestions(shuffleQuestionOptions(wrongQuestions));
     setSelectedAnswers({});
+    setIsMistakesRound(true);
   };
+
+  const handleRetakeFullQuiz = () => {
+    const regenerated =
+      initialBundle.source === "flashcards"
+        ? buildInteractiveQuiz(pack).questions
+        : shuffleQuestionOptions(initialBundle.questions);
+    setActiveQuestions(regenerated);
+    setSelectedAnswers({});
+    setIsMistakesRound(false);
+  };
+
+  if (totalQuestions === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600">
+        {copy.quizEmptyNotice}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
       {/* Header + Live Score Status */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 sm:text-lg">
-            {copy.quizTitle}
-          </h3>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            {copy.quizSubtitle}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            {copy.quizAnsweredOf} {answeredCount} / {totalQuestions}
-          </span>
-          {answeredCount > 0 && (
-            <button
-              type="button"
-              onClick={handleRetake}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>{copy.quizRetake}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Final Score Banner */}
-      {isCompleted && (
-        <div className="flex flex-col items-center justify-between gap-4 rounded-3xl border border-emerald-200 bg-linear-to-r from-indigo-50 via-white to-emerald-50 p-5 shadow-xs sm:flex-row">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 to-emerald-500 text-white shadow-sm">
-              <Award className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-indigo-600">
-                {copy.quizScoreTitle}
-              </p>
-              <p className="text-2xl font-extrabold text-slate-900">
-                {correctCount} / {totalQuestions}{" "}
-                <span className="text-base font-bold text-emerald-600">
-                  ({percentage}%)
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-bold text-slate-900 sm:text-lg">
+                {copy.quizTitle}
+              </h3>
+              {isMistakesRound && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                  <Target className="h-3 w-3" />
+                  <span>{copy.quizMistakesRoundBadge}</span>
                 </span>
-              </p>
+              )}
             </div>
+            <p className="text-xs text-slate-500 sm:text-sm">
+              {copy.quizSubtitle}
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRetake}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 sm:w-auto"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>{copy.quizRetake}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
+              {copy.quizAnsweredOf} {answeredCount} / {totalQuestions}
+            </span>
+            {(answeredCount > 0 || isMistakesRound) && (
+              <button
+                type="button"
+                onClick={handleRetakeFullQuiz}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{copy.quizRetakeFull}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Segmented Progress Bar */}
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="flex h-full w-full">
+            <div
+              className="h-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${correctPct}%` }}
+            />
+            <div
+              className="h-full bg-rose-400 transition-all duration-300"
+              style={{ width: `${wrongPct}%` }}
+            />
+          </div>
+        </div>
+
+        {initialBundle.source === "flashcards" && (
+          <div className="flex items-start gap-2 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-900">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+            <span>{copy.quizAutoFromCardsNotice}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Final Score Banner + Retry Mistakes / Retake Full */}
+      {isCompleted && (
+        <div className="space-y-4 rounded-3xl border border-emerald-200 bg-linear-to-r from-indigo-50 via-white to-emerald-50 p-5 shadow-xs">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 to-emerald-500 text-white shadow-sm">
+                {wrongCount === 0 ? (
+                  <Sparkles className="h-6 w-6" />
+                ) : (
+                  <Award className="h-6 w-6" />
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-indigo-600">
+                  {copy.quizScoreTitle}
+                </p>
+                <p className="text-2xl font-extrabold text-slate-900">
+                  {correctCount} / {totalQuestions}{" "}
+                  <span
+                    className={`text-base font-bold ${
+                      percentage >= 70 ? "text-emerald-600" : "text-amber-600"
+                    }`}
+                  >
+                    ({percentage}%)
+                  </span>
+                </p>
+                {wrongCount === 0 && (
+                  <p className="mt-0.5 text-xs font-semibold text-emerald-700">
+                    {copy.quizAllMasteredBanner}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {wrongCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryMistakesOnly}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-amber-600 sm:text-sm"
+                >
+                  <Target className="h-4 w-4 shrink-0" />
+                  <span>
+                    {copy.quizRetryMistakesBtn} ({wrongCount})
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleRetakeFullQuiz}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 sm:text-sm"
+              >
+                <RotateCcw className="h-4 w-4 shrink-0" />
+                <span>{copy.quizRetakeFull}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
       {/* Questions List */}
       <div dir={quizDir} className="space-y-4">
-        {pack.quiz.map((q, qIdx) => {
+        {activeQuestions.map((q, qIdx) => {
           const chosenIdx = selectedAnswers[q.id];
           const isAnswered = chosenIdx !== undefined;
           const isCorrect = chosenIdx === q.correctIndex;

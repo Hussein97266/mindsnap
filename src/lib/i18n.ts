@@ -91,6 +91,24 @@ export interface CopyBundle {
     ar: string;
     en: string;
   };
+  subjectFieldLabel: string;
+  subjectFieldPlaceholder: string;
+  subjectOptionalBadge: string;
+  subjectEditBtn: string;
+  subjectAddBtn: string;
+  subjectSaveBtn: string;
+  subjectCancelBtn: string;
+  subjectUncategorized: string;
+  historySearchPlaceholder: string;
+  historyNoMatches: string;
+  historyClearFilters: string;
+  exportPdfBtn: string;
+  printFooterNote: string;
+  printDateLabel: string;
+  printSubjectLabel: string;
+  printMindMapOutlineTitle: string;
+  printCardsTitle: string;
+  printQuizKeyTitle: string;
   generateBtn: string;
   extractingYoutube: string;
   extractingPdf: string;
@@ -139,6 +157,12 @@ export interface CopyBundle {
   quizAnsweredOf: string;
   quizScoreTitle: string;
   quizRetake: string;
+  quizRetakeFull: string;
+  quizRetryMistakesBtn: string;
+  quizMistakesRoundBadge: string;
+  quizAutoFromCardsNotice: string;
+  quizAllMasteredBanner: string;
+  quizEmptyNotice: string;
   quizCorrectBadge: string;
   quizIncorrectBadge: string;
   quizExplanation: string;
@@ -240,6 +264,24 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       ar: "العربية",
       en: "English",
     },
+    subjectFieldLabel: "المادة / المجلد",
+    subjectFieldPlaceholder: "اختر مادة أو اكتب اسماً جديداً (مثل: فيزياء، تسويق، أبحاث)...",
+    subjectOptionalBadge: "اختياري",
+    subjectEditBtn: "تعديل المادة",
+    subjectAddBtn: "إضافة مادة",
+    subjectSaveBtn: "حفظ",
+    subjectCancelBtn: "إلغاء",
+    subjectUncategorized: "بدون تصنيف",
+    historySearchPlaceholder: "ابحث في العنوان، المادة، أو نص الملخص...",
+    historyNoMatches: "لا توجد حزم مطابقة لبحثك أو التصفية الحالية.",
+    historyClearFilters: "إعادة تعيين البحث",
+    exportPdfBtn: "تصدير PDF / طباعة",
+    printFooterNote: "تم إنشاء وتنسيق هذه الورقة عبر MindSnap",
+    printDateLabel: "التاريخ:",
+    printSubjectLabel: "المادة / المجلد:",
+    printMindMapOutlineTitle: "المخطط الهيكلي للأفكار",
+    printCardsTitle: "بطاقات الأسئلة والأجوبة للمراجعة",
+    printQuizKeyTitle: "أسئلة الاختبار والإجابات النموذجية",
     generateBtn: "توليد حزمة الاستيعاب",
     extractingYoutube: "جارٍ جلب بيانات الفيديو والترجمة من YouTube...",
     extractingPdf: "جارٍ قراءة وتحليل صفحات ملف PDF...",
@@ -258,7 +300,7 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       summary: "الملخص",
       flashcards: "البطاقات",
       mindMap: "الخريطة الذهنية",
-      quiz: "الاختبار",
+      quiz: "اختبار تفاعلي",
     },
     summaryTitle: "الملخص التنفيذي السريع",
     summarySubtitle: "أهم 5 نقاط جوهرية مركّزة لاستيعاب الصورة الكاملة فوراً",
@@ -284,11 +326,20 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     mindMapSubtitle: "اضغط على أي فرع لطيّ نقاطه أو توسيعها واستكشاف البنية المعرفية",
     expandAll: "توسيع الكل",
     collapseAll: "طي الكل",
-    quizTitle: "الاختبار السريع",
-    quizSubtitle: "اختبر فهمك عبر أسئلة اختيار من متعدد مع تصحيح فوري وشرح مختصر",
+    quizTitle: "وضع الاختبار التفاعلي (Quiz Mode)",
+    quizSubtitle:
+      "اختبر فهمك محلياً فوراً مع تقييم لحظي ومراجعة مركّزة للأسئلة التي أخطأت فيها",
     quizAnsweredOf: "تمت الإجابة على",
     quizScoreTitle: "نتيجتك النهائية",
-    quizRetake: "إعادة الاختبار",
+    quizRetake: "إعادة الاختبار بالكامل",
+    quizRetakeFull: "إعادة الاختبار بالكامل",
+    quizRetryMistakesBtn: "إعادة الأسئلة التي أخطأت فيها فقط",
+    quizMistakesRoundBadge: "جولة مراجعة الأخطاء فقط",
+    quizAutoFromCardsNotice:
+      "تم توليد أسئلة الاختبار محلياً من بطاقات المراجعة تلقائياً دون استهلاك رصيد إضافي.",
+    quizAllMasteredBanner: "أحسنت! أتقنت جميع أسئلة هذه الجولة بنسبة 100%.",
+    quizEmptyNotice:
+      "لا توجد أسئلة أو بطاقات كافية لتشغيل الاختبار التفاعلي في هذه الحزمة.",
     quizCorrectBadge: "إجابة صحيحة",
     quizIncorrectBadge: "إجابة غير صحيحة",
     quizExplanation: "التوضيح:",
@@ -420,6 +471,24 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       ar: "العربية (Arabic)",
       en: "English",
     },
+    subjectFieldLabel: "Subject / Folder",
+    subjectFieldPlaceholder: "Pick or type a subject (e.g. Physics, Marketing, Q4 Notes)...",
+    subjectOptionalBadge: "Optional",
+    subjectEditBtn: "Edit subject",
+    subjectAddBtn: "Add subject",
+    subjectSaveBtn: "Save",
+    subjectCancelBtn: "Cancel",
+    subjectUncategorized: "Uncategorized",
+    historySearchPlaceholder: "Search title, subject, or summary...",
+    historyNoMatches: "No study packs match your search or selected folder.",
+    historyClearFilters: "Reset filters",
+    exportPdfBtn: "Export PDF / Print",
+    printFooterNote: "Formatted & exported with MindSnap",
+    printDateLabel: "Date:",
+    printSubjectLabel: "Subject / Folder:",
+    printMindMapOutlineTitle: "Structured Concept Outline",
+    printCardsTitle: "Review Flashcards (Q&A)",
+    printQuizKeyTitle: "Quiz Questions & Answer Key",
     generateBtn: "Generate MindSnap Pack",
     extractingYoutube: "Fetching video details & transcript from YouTube...",
     extractingPdf: "Extracting text from PDF pages...",
@@ -438,7 +507,7 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       summary: "Summary",
       flashcards: "Flashcards",
       mindMap: "Mind Map",
-      quiz: "Quick Quiz",
+      quiz: "Quiz Mode",
     },
     summaryTitle: "Executive Summary",
     summarySubtitle: "5 high-signal takeaways capturing the core argument and insights",
@@ -464,11 +533,20 @@ export const COPY: Record<UILanguage, CopyBundle> = {
     mindMapSubtitle: "Click any branch to collapse or expand its sub-nodes",
     expandAll: "Expand All",
     collapseAll: "Collapse All",
-    quizTitle: "Quick Quiz",
-    quizSubtitle: "Test comprehension with instant grading and concise explanations",
+    quizTitle: "Interactive Quiz Mode",
+    quizSubtitle:
+      "Practice locally with instant grading and focused review rounds for missed questions",
     quizAnsweredOf: "Answered",
     quizScoreTitle: "Final Score",
-    quizRetake: "Retake Quiz",
+    quizRetake: "Retake Full Quiz",
+    quizRetakeFull: "Retake Full Quiz",
+    quizRetryMistakesBtn: "Retry Missed Questions Only",
+    quizMistakesRoundBadge: "Focused Mistakes Review Round",
+    quizAutoFromCardsNotice:
+      "Questions were auto-generated locally from your flashcards with zero extra API calls.",
+    quizAllMasteredBanner: "Outstanding! You mastered every question in this round (100%).",
+    quizEmptyNotice:
+      "Not enough quiz questions or flashcards to start an interactive quiz for this pack.",
     quizCorrectBadge: "Correct",
     quizIncorrectBadge: "Incorrect",
     quizExplanation: "Why:",
